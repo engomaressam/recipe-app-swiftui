@@ -20,6 +20,9 @@ jobs:
     timeout-minutes: 45
     env:
       HOMEBREW_NO_AUTO_UPDATE: "1"
+    defaults:
+      run:
+        shell: bash   # bash -eo pipefail, so a failing xcodebuild fails the step
     steps:
       - uses: actions/checkout@v4
 

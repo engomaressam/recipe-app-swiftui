@@ -9,6 +9,14 @@ A small iOS recipe app built with SwiftUI: a searchable list of recipes, a detai
 - **Detail screen:** a large photo, the description, a favorite status line ("In your favorites" / "Not in your favorites") and the ingredients list.
 - **Favorites:** tap the heart on a row, or the Add/Remove button on the detail screen. The heart icon, the status text and the button label change at once, and both screens always agree.
 
+## Screenshots
+
+iPhone 16 simulator, iOS 18.6. The UI tests captured these on the CI runner.
+
+| Recipe list | Search | Detail | After "Add to Favorites" |
+|---|---|---|---|
+| ![Recipe list](docs/screenshots/list.png) | ![Search for "Ramen"](docs/screenshots/search.png) | ![Greek Salad detail](docs/screenshots/detail.png) | ![Greek Salad added to favorites](docs/screenshots/favorite.png) |
+
 ## How it is built
 
 | File | What it holds |
@@ -40,6 +48,13 @@ xcodebuild test -project RecipeApp.xcodeproj -scheme RecipeApp \
 ## Continuous integration
 
 `.github/workflows/ios.yml` runs on a GitHub macOS runner. It generates the project, boots an iPhone 16 simulator with a clean status bar, builds the app and runs the UI tests. The screenshots the tests take are uploaded as a build artifact.
+
+The four UI tests check:
+
+- the four screens above, step by step, with what each one must show;
+- a toggle made on the detail screen appears in the list;
+- the heart in a row toggles the favorite without opening the recipe;
+- a search with no match shows the empty state.
 
 ## Credits
 

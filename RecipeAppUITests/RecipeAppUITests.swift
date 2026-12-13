@@ -55,16 +55,16 @@ final class RecipeAppUITests: XCTestCase {
         for item in ["Tomato", "Cucumber", "Feta", "Olives"] {
             XCTAssertTrue(app.staticTexts["• \(item)"].exists, "ingredient \(item) missing")
         }
-        let status = app.staticTexts["favoriteStatus"]
-        let toggle = app.buttons["detailFavoriteButton"]
-        XCTAssertEqual(status.label, "Not in your favorites")
-        XCTAssertEqual(toggle.label, "Add to Favorites")
+        XCTAssertTrue(app.staticTexts["Not in your favorites"].exists, "status text missing")
+        XCTAssertTrue(app.buttons["Add to Favorites"].exists, "toggle button missing")
         snap("03-recipe-detail")
 
         // 4. Toggle: icon, status text and button label all change
-        toggle.tap()
-        XCTAssertTrue(waitForLabel(status, "In your favorites"))
-        XCTAssertEqual(toggle.label, "Remove from Favorites")
+        app.buttons["Add to Favorites"].tap()
+        XCTAssertTrue(app.staticTexts["In your favorites"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Remove from Favorites"].exists)
+        XCTAssertFalse(app.staticTexts["Not in your favorites"].exists)
+        XCTAssertFalse(app.buttons["Add to Favorites"].exists)
         snap("04-favorite-toggled")
     }
 
@@ -74,19 +74,18 @@ final class RecipeAppUITests: XCTestCase {
     func testToggleOnDetailShowsInList() throws {
         let app = XCUIApplication()
         app.launch()
-        XCTAssertTrue(row(app, "Miso Ramen").waitForExistence(timeout: 15))
+        XCTAssertTrue(heart(app, "Miso Ramen").waitForExistence(timeout: 15))
+        XCTAssertEqual(heart(app, "Miso Ramen").label, "Add Miso Ramen to favorites")
 
         row(app, "Miso Ramen").tap()
-        let toggle = app.buttons["detailFavoriteButton"]
-        XCTAssertTrue(toggle.waitForExistence(timeout: 5))
-        XCTAssertEqual(toggle.label, "Add to Favorites")
-        toggle.tap()
-        XCTAssertTrue(waitForLabel(toggle, "Remove from Favorites"))
+        let add = app.buttons["Add to Favorites"]
+        XCTAssertTrue(add.waitForExistence(timeout: 5))
+        add.tap()
+        XCTAssertTrue(app.buttons["Remove from Favorites"].waitForExistence(timeout: 5))
 
         app.navigationBars["Details"].buttons.element(boundBy: 0).tap()
-        let heart = app.buttons["favoriteButton-Miso Ramen"]
-        XCTAssertTrue(heart.waitForExistence(timeout: 5))
-        XCTAssertTrue(waitForLabel(heart, "Remove Miso Ramen from favorites"))
+        XCTAssertTrue(app.navigationBars["My Recipes"].waitForExistence(timeout: 5))
+        XCTAssertTrue(waitForLabel(heart(app, "Miso Ramen"), "Remove Miso Ramen from favorites"))
         snap("05-list-after-detail-toggle")
     }
 
@@ -94,16 +93,17 @@ final class RecipeAppUITests: XCTestCase {
     func testRowHeartTogglesWithoutOpeningRecipe() throws {
         let app = XCUIApplication()
         app.launch()
-        let heart = app.buttons["favoriteButton-Blueberry Pancakes"]
-        XCTAssertTrue(heart.waitForExistence(timeout: 15))
-        XCTAssertEqual(heart.label, "Add Blueberry Pancakes to favorites")
+        XCTAssertTrue(heart(app, "Blueberry Pancakes").waitForExistence(timeout: 15))
+        XCTAssertEqual(heart(app, "Blueberry Pancakes").label, "Add Blueberry Pancakes to favorites")
 
-        heart.tap()
-        XCTAssertTrue(waitForLabel(heart, "Remove Blueberry Pancakes from favorites"))
+        heart(app, "Blueberry Pancakes").tap()
+        XCTAssertTrue(waitForLabel(heart(app, "Blueberry Pancakes"), "Remove Blueberry Pancakes from favorites"))
+        Thread.sleep(forTimeInterval: 1.0)
         XCTAssertTrue(app.navigationBars["My Recipes"].exists, "tapping the heart should not open the recipe")
+        XCTAssertFalse(app.navigationBars["Details"].exists, "tapping the heart should not open the recipe")
 
-        heart.tap()
-        XCTAssertTrue(waitForLabel(heart, "Add Blueberry Pancakes to favorites"))
+        heart(app, "Blueberry Pancakes").tap()
+        XCTAssertTrue(waitForLabel(heart(app, "Blueberry Pancakes"), "Add Blueberry Pancakes to favorites"))
     }
 
     @MainActor
@@ -131,6 +131,15 @@ final class RecipeAppUITests: XCTestCase {
             Thread.sleep(forTimeInterval: 0.2)
         }
         return false
+    }
+
+    /// The heart button in a recipe's row, found by its accessibility label.
+    @MainActor
+    private func heart(_ app: XCUIApplication, _ name: String) -> XCUIElement {
+        app.buttons.matching(NSPredicate(
+            format: "label == %@ OR label == %@",
+            "Add \(name) to favorites", "Remove \(name) from favorites"
+        )).firstMatch
     }
 
     /// The list row of a recipe: its name label, or the row element whose label starts with it.

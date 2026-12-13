@@ -1,0 +1,122 @@
+name: iOS build and UI tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ui-tests:
+    name: Build and UI-test on an iPhone simulator
+    runs-on: macos-15
+    timeout-minutes: 45
+    env:
+      HOMEBREW_NO_AUTO_UPDATE: "1"
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Use Xcode 16 when the runner has it
+        run: |
+          ls -d /Applications/Xcode*.app
+          for x in /Applications/Xcode_16.4.app /Applications/Xcode_16.3.app /Applications/Xcode_16.2.app; do
+            if [ -d "$x" ]; then sudo xcode-select -s "$x"; break; fi
+          done
+          xcodebuild -version
+
+      - name: Generate the Xcode project from project.yml
+        run: |
+          brew install xcodegen
+          xcodegen generate
+
+      - name: Pick the simulator
+        run: python3 .github/scripts/pick_simulator.py | tee -a "$GITHUB_ENV"
+
+      - name: Boot it with a clean status bar and open the Simulator app
+        run: |
+          xcrun simctl boot "$SIM_UDID" || true
+          xcrun simctl bootstatus "$SIM_UDID" -b
+          xcrun simctl status_bar "$SIM_UDID" override --time "9:41" \
+            --dataNetwork wifi --wifiMode active --wifiBars 3 \
+            --cellularMode active --cellularBars 4 \
+            --batteryState charged --batteryLevel 100
+          open -a Simulator --args -CurrentDeviceUDID "$SIM_UDID"
+          sleep 15
+
+      - name: Build and run the UI tests
+        env:
+          TEST_RUNNER_SCREENSHOT_DIR: ${{ github.workspace }}/screenshots
+        run: |
+          mkdir -p screenshots window build
+          # While the tests run, photograph the Mac screen (the Simulator window)
+          # each time a test step asks for it.
+          (
+            while [ ! -e screenshots/stop ]; do
+              for r in screenshots/*.ready; do
+                [ -e "$r" ] || continue
+                n=$(basename "$r" .ready)
+                screencapture -x "window/$n.png" || echo "screencapture failed for $n"
+                touch "screenshots/$n.done"
+                rm -f "$r"
+              done
+              sleep 0.3
+            done
+          ) > build/screen-capture.log 2>&1 &
+          status=0
+          xcodebuild test \
+            -project RecipeApp.xcodeproj \
+            -scheme RecipeApp \
+            -destination "id=$SIM_UDID" \
+            -resultBundlePath build/RecipeApp.xcresult \
+            2>&1 | tee build/xcodebuild.log \
+            | grep -E "error:|warning: .*\.swift|Test Case|Executed|\*\* (BUILD|TEST)" || status=$?
+          touch screenshots/stop
+          exit $status
+
+      - name: Export the test report attachments
+        if: always()
+        run: |
+          mkdir -p build/attachments
+          xcrun xcresulttool export attachments --path build/RecipeApp.xcresult --output-path build/attachments \
+            || echo "xcresulttool export attachments is not available on this Xcode"
+          ls -la screenshots window build/attachments || true
+
+      - name: Record the build environment
+        if: always()
+        run: |
+          {
+            echo "macOS $(sw_vers -productVersion) ($(sw_vers -buildVersion))"
+            xcodebuild -version
+            echo "Simulator: $SIM_NAME, $SIM_OS ($SIM_UDID)"
+            echo "XcodeGen $(xcodegen --version 2>/dev/null)"
+            echo "Commit: $GITHUB_SHA"
+            echo "Run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          } | tee build/environment.txt
+
+      - name: Upload screenshots and logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: screenshots
+          path: |
+            screenshots/*.png
+            window/*.png
+            build/attachments
+            build/environment.txt
+            build/xcodebuild.log
+            build/screen-capture.log
+          if-no-files-found: warn
+
+      - name: Upload the generated Xcode project
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: xcodeproj
+          path: RecipeApp.xcodeproj

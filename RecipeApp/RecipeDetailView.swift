@@ -41,7 +41,6 @@ struct RecipeDetailView: View {
                 Text(recipe.isFavorite ? "In your favorites" : "Not in your favorites")
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(recipe.isFavorite ? .red : .secondary)
-                    .accessibilityIdentifier("favoriteStatus")
             }
 
             Text("Ingredients")
@@ -66,7 +65,6 @@ struct RecipeDetailView: View {
             }
             .tint(.red)
             .buttonStyle(.bordered)
-            .accessibilityIdentifier("detailFavoriteButton")
         }
         .padding()
         .navigationTitle("Details")

@@ -47,7 +47,6 @@ struct RecipeRowView: View {
             }
             .buttonStyle(.borderless)   // the heart gets its own tap area, so it does not open the recipe
             .accessibilityLabel(recipe.isFavorite ? "Remove \(recipe.name) from favorites" : "Add \(recipe.name) to favorites")
-            .accessibilityIdentifier("favoriteButton-\(recipe.name)")
         }
         .padding(.vertical, 4)
     }

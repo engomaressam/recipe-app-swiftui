@@ -5,6 +5,7 @@ import SwiftUI
 /// The parent owns the data; this view reports the button tap through `onToggle`.
 struct RecipeDetailView: View {
     let recipe: Recipe
+    let isFavorite: Bool
     let onToggle: () -> Void
 
     var body: some View {
@@ -34,13 +35,13 @@ struct RecipeDetailView: View {
 
             // Favorite status indicator
             HStack(spacing: 6) {
-                Image(systemName: recipe.isFavorite ? "heart.fill" : "heart")
-                    .foregroundStyle(recipe.isFavorite ? .red : .gray)
+                Image(systemName: isFavorite ? "heart.fill" : "heart")
+                    .foregroundStyle(isFavorite ? .red : .gray)
                     .accessibilityHidden(true)
 
-                Text(recipe.isFavorite ? "In your favorites" : "Not in your favorites")
+                Text(isFavorite ? "In your favorites" : "Not in your favorites")
                     .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(recipe.isFavorite ? .red : .secondary)
+                    .foregroundStyle(isFavorite ? .red : .secondary)
             }
 
             Text("Ingredients")
@@ -59,8 +60,8 @@ struct RecipeDetailView: View {
                 onToggle()
             } label: {
                 Label(
-                    recipe.isFavorite ? "Remove from Favorites" : "Add to Favorites",
-                    systemImage: recipe.isFavorite ? "heart.fill" : "heart"
+                    isFavorite ? "Remove from Favorites" : "Add to Favorites",
+                    systemImage: isFavorite ? "heart.fill" : "heart"
                 )
             }
             .tint(.red)
@@ -74,9 +75,6 @@ struct RecipeDetailView: View {
 
 #Preview {
     NavigationStack {
-        RecipeDetailView(
-            recipe: Recipe(name: "Miso Ramen", description: "Savory noodle soup", ingredients: ["Noodles", "Miso", "Broth", "Egg"], imageName: "ramen", isFavorite: false),
-            onToggle: {}
-        )
+        RecipeDetailView(recipe: Recipe.samples[4], isFavorite: false, onToggle: {})
     }
 }

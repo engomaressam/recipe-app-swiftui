@@ -1,10 +1,13 @@
 import SwiftUI
 
 /// One row of the recipe list: thumbnail, name, short description and a heart button.
-/// The same view is reused for every recipe; it only shows the recipe it is given and
-/// reports heart taps to its parent through `onToggle`.
+/// The same view is reused for every recipe; it only shows what it is given and reports
+/// heart taps to its parent through `onToggle`.
 struct RecipeRowView: View {
     let recipe: Recipe
+    let isFavorite: Bool
+    /// The ingredient that matched the search, when the name did not.
+    var matchedIngredient: String? = nil
     let onToggle: () -> Void
 
     var body: some View {
@@ -33,6 +36,12 @@ struct RecipeRowView: View {
                 Text(recipe.description)
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
+
+                if let matchedIngredient {
+                    Text("Contains \(matchedIngredient.lowercased())")
+                        .font(.caption.weight(.medium))
+                        .foregroundStyle(.red)
+                }
             }
 
             Spacer()
@@ -41,12 +50,12 @@ struct RecipeRowView: View {
             Button {
                 onToggle()
             } label: {
-                Image(systemName: recipe.isFavorite ? "heart.fill" : "heart")
+                Image(systemName: isFavorite ? "heart.fill" : "heart")
                     .font(.title3)
-                    .foregroundStyle(recipe.isFavorite ? .red : .gray)
+                    .foregroundStyle(isFavorite ? .red : .gray)
             }
             .buttonStyle(.borderless)   // the heart gets its own tap area, so it does not open the recipe
-            .accessibilityLabel(recipe.isFavorite ? "Remove \(recipe.name) from favorites" : "Add \(recipe.name) to favorites")
+            .accessibilityLabel(isFavorite ? "Remove \(recipe.name) from favorites" : "Add \(recipe.name) to favorites")
         }
         .padding(.vertical, 4)
     }
@@ -54,13 +63,8 @@ struct RecipeRowView: View {
 
 #Preview {
     List {
-        RecipeRowView(
-            recipe: Recipe(name: "Greek Salad", description: "Fresh Mediterranean", ingredients: ["Tomato", "Cucumber", "Feta", "Olives"], imageName: "salad", isFavorite: false),
-            onToggle: {}
-        )
-        RecipeRowView(
-            recipe: Recipe(name: "Avocado Toast", description: "Simple brunch", ingredients: ["Bread", "Avocado", "Salt", "Lemon"], imageName: "toast", isFavorite: true),
-            onToggle: {}
-        )
+        RecipeRowView(recipe: Recipe.samples[1], isFavorite: false, onToggle: {})
+        RecipeRowView(recipe: Recipe.samples[5], isFavorite: true, onToggle: {})
+        RecipeRowView(recipe: Recipe.samples[0], isFavorite: true, matchedIngredient: "Eggs", onToggle: {})
     }
 }

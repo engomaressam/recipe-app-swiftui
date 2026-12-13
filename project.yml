@@ -31,7 +31,21 @@ targets:
         TARGETED_DEVICE_FAMILY: "1,2"
     scheme:
       testTargets:
+        - RecipeAppTests
         - RecipeAppUITests
+  RecipeAppTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - RecipeAppTests
+    dependencies:
+      - target: RecipeApp
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.engomaressam.RecipeAppTests
+        GENERATE_INFOPLIST_FILE: "YES"
+        TEST_HOST: "$(BUILT_PRODUCTS_DIR)/RecipeApp.app/RecipeApp"
+        BUNDLE_LOADER: "$(TEST_HOST)"
   RecipeAppUITests:
     type: bundle.ui-testing
     platform: iOS

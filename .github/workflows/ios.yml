@@ -1,4 +1,4 @@
-name: iOS build and UI tests
+name: iOS build and tests
 
 on:
   push:
@@ -15,7 +15,7 @@ concurrency:
 
 jobs:
   ui-tests:
-    name: Build and UI-test on an iPhone simulator
+    name: Build, unit-test and UI-test on an iPhone simulator
     runs-on: macos-15
     timeout-minutes: 45
     env:
@@ -73,6 +73,8 @@ jobs:
             done
           ) > build/screen-capture.log 2>&1 &
           status=0
+          # Pass 1, Light Mode: unit tests and every UI test
+          xcrun simctl ui "$SIM_UDID" appearance light
           xcodebuild test \
             -project RecipeApp.xcodeproj \
             -scheme RecipeApp \
@@ -80,6 +82,19 @@ jobs:
             -resultBundlePath build/RecipeApp.xcresult \
             2>&1 | tee build/xcodebuild.log \
             | grep -E "error:|warning: .*\.swift|Test Case|Executed|\*\* (BUILD|TEST)" || status=$?
+          # Pass 2, Dark Mode: the four project screens again, saved as <name>-dark.png
+          if [ "$status" -eq 0 ]; then
+            xcrun simctl ui "$SIM_UDID" appearance dark
+            sleep 3
+            TEST_RUNNER_SCREENSHOT_SUFFIX=-dark xcodebuild test-without-building \
+              -project RecipeApp.xcodeproj \
+              -scheme RecipeApp \
+              -destination "id=$SIM_UDID" \
+              -only-testing:RecipeAppUITests/RecipeAppUITests/testProjectScreens \
+              -resultBundlePath build/RecipeApp-dark.xcresult \
+              2>&1 | tee build/xcodebuild-dark.log \
+              | grep -E "error:|Test Case|Executed|\*\* (BUILD|TEST)" || status=$?
+          fi
           touch screenshots/stop
           exit $status
 
@@ -114,6 +129,7 @@ jobs:
             build/attachments
             build/environment.txt
             build/xcodebuild.log
+            build/xcodebuild-dark.log
             build/screen-capture.log
           if-no-files-found: warn
 

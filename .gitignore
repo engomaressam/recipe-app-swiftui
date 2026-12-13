@@ -3,5 +3,6 @@ build/
 DerivedData/
 xcuserdata/
 *.xcresult
-screenshots/
-window/
+# CI output folders at the repo root only (docs/screenshots is part of the repo)
+/screenshots/
+/window/

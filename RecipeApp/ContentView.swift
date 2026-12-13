@@ -1,88 +1,107 @@
 import SwiftUI
 
-// MARK: - Model
-
-/// One recipe. `Identifiable` lets `List` and `ForEach` tell the rows apart by `id`.
-struct Recipe: Identifiable {
-    let id = UUID()
-    let name: String
-    let description: String
-    let ingredients: [String]
-    let imageName: String   // name of the image set in Assets.xcassets
-    var isFavorite: Bool
-}
-
 // MARK: - Recipe list screen
 
 struct ContentView: View {
     /// Text typed in the search bar.
     @State private var searchText = ""
 
-    /// The single source of truth for the app. The row and detail views never change it
-    /// themselves: they report a tap through their `onToggle` callback.
-    @State private var recipes: [Recipe] = [
-        Recipe(name: "Spaghetti Carbonara", description: "Classic Italian pasta", ingredients: ["Pasta", "Eggs", "Bacon", "Cheese"], imageName: "spaghetti", isFavorite: true),
-        Recipe(name: "Greek Salad", description: "Fresh Mediterranean", ingredients: ["Tomato", "Cucumber", "Feta", "Olives"], imageName: "salad", isFavorite: false),
-        Recipe(name: "Chicken Tikka Masala", description: "Creamy Indian curry", ingredients: ["Chicken", "Spices", "Cream", "Tomato"], imageName: "chicken", isFavorite: true),
-        Recipe(name: "Blueberry Pancakes", description: "Fluffy breakfast", ingredients: ["Flour", "Milk", "Eggs", "Blueberries"], imageName: "pancakes", isFavorite: false),
-        Recipe(name: "Miso Ramen", description: "Savory noodle soup", ingredients: ["Noodles", "Miso", "Broth", "Egg"], imageName: "ramen", isFavorite: false),
-        Recipe(name: "Avocado Toast", description: "Simple brunch", ingredients: ["Bread", "Avocado", "Salt", "Lemon"], imageName: "toast", isFavorite: true)
-    ]
+    /// The heart button in the navigation bar: show only the favorites.
+    @State private var showFavoritesOnly = false
 
-    /// Recipes whose name contains the search text, ignoring case.
-    /// An empty search shows every recipe.
-    var filteredRecipes: [Recipe] {
-        let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
-        if query.isEmpty {
-            return recipes
-        } else {
-            return recipes.filter {
-                $0.name.localizedCaseInsensitiveContains(query)
-            }
-        }
+    /// The favorite recipe ids, saved on the device so they survive a restart.
+    /// This is the single source of truth for favorites: the row and detail views never
+    /// change it themselves, they report a tap through their `onToggle` callback.
+    @AppStorage(FavoriteStorage.key) private var storedFavorites = FavoriteStorage.encode(Recipe.defaultFavoriteIDs)
+
+    private let recipes = Recipe.samples
+
+    private var favorites: Set<Recipe.ID> {
+        FavoriteStorage.decode(storedFavorites)
+    }
+
+    private var visibleRecipes: [Recipe] {
+        RecipeFilter.apply(to: recipes, query: searchText, favoritesOnly: showFavoritesOnly, favorites: favorites)
     }
 
     var body: some View {
         NavigationStack {
             List {
-                ForEach(filteredRecipes) { recipe in
+                ForEach(visibleRecipes) { recipe in
                     NavigationLink(value: recipe.id) {
                         RecipeRowView(
                             recipe: recipe,
-                            onToggle: { toggleFavorite(recipe) }
+                            isFavorite: favorites.contains(recipe.id),
+                            matchedIngredient: RecipeFilter.matchingIngredient(of: recipe, query: searchText),
+                            onToggle: { toggleFavorite(recipe.id) }
                         )
                     }
                 }
             }
             .overlay {
-                if filteredRecipes.isEmpty {
-                    ContentUnavailableView.search(text: searchText)
-                }
+                emptyState
             }
             .navigationTitle("My Recipes")
             .searchable(
                 text: $searchText,
                 placement: .navigationBarDrawer(displayMode: .always),
-                prompt: "Search recipes"
+                prompt: "Search recipes or ingredients"
             )
-            // The detail screen reads the recipe from `recipes` by its id, so it is
-            // rebuilt from the current state after every toggle and both screens agree.
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button {
+                        withAnimation {
+                            showFavoritesOnly.toggle()
+                        }
+                    } label: {
+                        Image(systemName: showFavoritesOnly ? "heart.circle.fill" : "heart.circle")
+                            .font(.title3)
+                    }
+                    .tint(.red)
+                    .accessibilityLabel(showFavoritesOnly ? "Show all recipes" : "Show favorites only")
+                }
+            }
+            // The detail screen looks the recipe up by its id and reads the favorite state
+            // from `favorites`, so it is rebuilt after every toggle and both screens agree.
             .navigationDestination(for: Recipe.ID.self) { id in
                 if let recipe = recipes.first(where: { $0.id == id }) {
                     RecipeDetailView(
                         recipe: recipe,
-                        onToggle: { toggleFavorite(recipe) }
+                        isFavorite: favorites.contains(id),
+                        onToggle: { toggleFavorite(id) }
                     )
                 }
             }
         }
     }
 
-    /// Flips the favorite flag of one recipe in the @State array.
+    /// Shown over the list when nothing is left to show: no search match, or no favorites.
+    @ViewBuilder
+    private var emptyState: some View {
+        if visibleRecipes.isEmpty {
+            if searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                ContentUnavailableView(
+                    "No favorites yet",
+                    systemImage: "heart",
+                    description: Text("Tap the heart on a recipe to add it here.")
+                )
+            } else {
+                ContentUnavailableView.search(text: searchText)
+            }
+        }
+    }
+
+    /// Adds the recipe to the favorites or removes it, and saves the new set.
     /// SwiftUI then redraws every view that shows that recipe.
-    private func toggleFavorite(_ recipe: Recipe) {
-        if let index = recipes.firstIndex(where: { $0.id == recipe.id }) {
-            recipes[index].isFavorite.toggle()
+    private func toggleFavorite(_ id: Recipe.ID) {
+        var ids = favorites
+        if ids.contains(id) {
+            ids.remove(id)
+        } else {
+            ids.insert(id)
+        }
+        withAnimation {
+            storedFavorites = FavoriteStorage.encode(ids)
         }
     }
 }

@@ -45,6 +45,17 @@
             parallelizable = "NO">
             <BuildableReference
                BuildableIdentifier = "primary"
+               BlueprintIdentifier = "C703A50DF5A56AE8FC02B197"
+               BuildableName = "RecipeAppTests.xctest"
+               BlueprintName = "RecipeAppTests"
+               ReferencedContainer = "container:RecipeApp.xcodeproj">
+            </BuildableReference>
+         </TestableReference>
+         <TestableReference
+            skipped = "NO"
+            parallelizable = "NO">
+            <BuildableReference
+               BuildableIdentifier = "primary"
                BlueprintIdentifier = "3DAC991B4454E696FFA323F1"
                BuildableName = "RecipeAppUITests.xctest"
                BlueprintName = "RecipeAppUITests"
